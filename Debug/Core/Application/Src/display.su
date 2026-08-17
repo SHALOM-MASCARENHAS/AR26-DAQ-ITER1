@@ -1,2 +1,3 @@
-../Core/Application/Src/display.c:26:6:Display_Init	8	static
-../Core/Application/Src/display.c:43:6:Display_Task	88	static
+../Core/Application/Src/display.c:44:13:Display_ShowBootText	40	static
+../Core/Application/Src/display.c:77:6:Display_Init	8	static
+../Core/Application/Src/display.c:111:6:Display_Task	48	static

@@ -6,7 +6,10 @@
  * Configuration
  *---------------------------------------------------------*/
 #define LCD_TCA_CHANNEL     2U
-#define LCD_I2C_ADDRESS     (0x3F << 1)
+#define LCD_I2C_ADDRESS     (0x27U << 1)
+
+#define LCD_ROWS            4U
+#define LCD_COLS            20U
 
 #define LCD_RS              0x01
 #define LCD_RW              0x02
@@ -43,6 +46,7 @@ static HAL_StatusTypeDef LCD_CommandInternal(uint8_t cmd);
 
 static HAL_StatusTypeDef LCD_DataInternal(uint8_t data);
 
+static uint8_t LCD_GetRowAddress(uint8_t row);
 /*----------------------------------------------------------
  * TCA9548A Helpers
  *---------------------------------------------------------*/
@@ -148,6 +152,18 @@ static HAL_StatusTypeDef LCD_DataInternal(uint8_t data)
 {
     return LCD_SendByte(data, 1);
 }
+static uint8_t LCD_GetRowAddress(uint8_t row)
+{
+    static const uint8_t rowOffsets[LCD_ROWS] =
+    {
+        0x00U,
+        0x40U,
+        0x14U,
+        0x54U
+    };
+
+    return rowOffsets[row];
+}
 /*----------------------------------------------------------
  * LCD Initialization
  *---------------------------------------------------------*/
@@ -242,24 +258,20 @@ HAL_StatusTypeDef LCD_SetCursor(uint8_t row, uint8_t col)
 {
     uint8_t address;
 
-    if (row > 1U)
+    if ((row >= LCD_ROWS) || (col >= LCD_COLS))
     {
         return HAL_ERROR;
     }
 
-    if (col > 15U)
-    {
-        return HAL_ERROR;
-    }
-
-    address = (row == 0U) ? col : (0x40U + col);
+    address = LCD_GetRowAddress(row) + col;
 
     if (LCD_Select() != HAL_OK)
     {
         return HAL_ERROR;
     }
 
-    HAL_StatusTypeDef status = LCD_CommandInternal(0x80U | address);
+    HAL_StatusTypeDef status =
+        LCD_CommandInternal(0x80U | address);
 
     LCD_Deselect();
 
@@ -309,17 +321,12 @@ HAL_StatusTypeDef LCD_PrintAt(uint8_t row,
         return HAL_ERROR;
     }
 
-    if (row > 1U)
+    if ((row >= LCD_ROWS) || (col >= LCD_COLS))
     {
         return HAL_ERROR;
     }
 
-    if (col > 15U)
-    {
-        return HAL_ERROR;
-    }
-
-    address = (row == 0U) ? col : (0x40U + col);
+    address = LCD_GetRowAddress(row) + col;
 
     if (LCD_Select() != HAL_OK)
     {
@@ -332,7 +339,7 @@ HAL_StatusTypeDef LCD_PrintAt(uint8_t row,
         return HAL_ERROR;
     }
 
-    while ((*str != '\0') && (col < 16U))
+    while ((*str != '\0') && (col < LCD_COLS))
     {
         if (LCD_DataInternal((uint8_t)*str++) != HAL_OK)
         {
