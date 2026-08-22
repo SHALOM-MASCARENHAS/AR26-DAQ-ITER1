@@ -27,25 +27,25 @@ Idx Name          Size      VMA       LMA       File off  Algn
                   ALLOC
  11 .ARM.attributes 00000030  00000000  00000000  0001d498  2**0
                   CONTENTS, READONLY
- 12 .debug_info   00035302  00000000  00000000  0001d4c8  2**0
+ 12 .debug_info   0003530b  00000000  00000000  0001d4c8  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 13 .debug_abbrev 00007d0b  00000000  00000000  000527ca  2**0
+ 13 .debug_abbrev 00007d0d  00000000  00000000  000527d3  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 14 .debug_aranges 00002b40  00000000  00000000  0005a4d8  2**3
+ 14 .debug_aranges 00002b40  00000000  00000000  0005a4e0  2**3
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 15 .debug_rnglists 0000212b  00000000  00000000  0005d018  2**0
+ 15 .debug_rnglists 0000212b  00000000  00000000  0005d020  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 16 .debug_macro  00024154  00000000  00000000  0005f143  2**0
+ 16 .debug_macro  00024154  00000000  00000000  0005f14b  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 17 .debug_line   0003b0a7  00000000  00000000  00083297  2**0
+ 17 .debug_line   0003b0a7  00000000  00000000  0008329f  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 18 .debug_str    000bf1e1  00000000  00000000  000be33e  2**0
+ 18 .debug_str    000bf1e1  00000000  00000000  000be346  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 19 .comment      00000043  00000000  00000000  0017d51f  2**0
+ 19 .comment      00000043  00000000  00000000  0017d527  2**0
                   CONTENTS, READONLY
- 20 .debug_frame  0000bde0  00000000  00000000  0017d564  2**2
+ 20 .debug_frame  0000bde0  00000000  00000000  0017d56c  2**2
                   CONTENTS, READONLY, DEBUGGING, OCTETS
- 21 .debug_line_str 00000055  00000000  00000000  00189344  2**0
+ 21 .debug_line_str 00000055  00000000  00000000  0018934c  2**0
                   CONTENTS, READONLY, DEBUGGING, OCTETS
 
 Disassembly of section .text:
@@ -1751,8 +1751,8 @@ void Acquisition_Task(void)
 
     float engineHz;
 
-    uint32_t now = HAL_GetTick();
- 800123e:	f007 fda5 	bl	8008d8c <HAL_GetTick>
+    uint32_t now = xTaskGetTickCount();
+ 800123e:	f015 f9e3 	bl	8016608 <xTaskGetTickCount>
  8001242:	6538      	str	r0, [r7, #80]	@ 0x50
 
     taskENTER_CRITICAL();
@@ -2888,7 +2888,7 @@ void Display_Task(void)
  800198e:	681b      	ldr	r3, [r3, #0]
  8001990:	69fa      	ldr	r2, [r7, #28]
  8001992:	1ad3      	subs	r3, r2, r3
- 8001994:	f5b3 6ffa 	cmp.w	r3, #2000	@ 0x7d0
+ 8001994:	f5b3 7f7a 	cmp.w	r3, #1000	@ 0x3e8
  8001998:	f0c0 80c5 	bcc.w	8001b26 <Display_Task+0x226>
              * Start WE BUILD WE RACE animation.
              *
@@ -2998,7 +2998,7 @@ void Display_Task(void)
  8001a14:	681b      	ldr	r3, [r3, #0]
  8001a16:	69fa      	ldr	r2, [r7, #28]
  8001a18:	1ad3      	subs	r3, r2, r3
- 8001a1a:	f5b3 6ffa 	cmp.w	r3, #2000	@ 0x7d0
+ 8001a1a:	f5b3 7f7a 	cmp.w	r3, #1000	@ 0x3e8
  8001a1e:	f0c0 8086 	bcc.w	8001b2e <Display_Task+0x22e>
         {
             LCD_Clear();

@@ -252,7 +252,7 @@ void Acquisition_Task(void)
 
     float engineHz;
 
-    uint32_t now = HAL_GetTick();
+    uint32_t now = xTaskGetTickCount();
 
     taskENTER_CRITICAL();
 
