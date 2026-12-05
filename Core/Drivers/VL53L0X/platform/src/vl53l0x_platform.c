@@ -5,9 +5,25 @@
 #include "stm32f4xx_hal.h"
 #include <string.h>
 
-#define I2C_TIME_OUT_BASE   10
-#define I2C_TIME_OUT_BYTE   1
-#define VL53L0X_OsDelay(...) HAL_Delay(2)
+#include "FreeRTOS.h"
+#include "task.h"
+#include "i2c_manager.h"
+
+/* Polling delay used by the ST API wait loops (init/calibration only; the
+ * runtime path uses continuous ranging with a non-blocking ready check).
+ * Once the scheduler runs, yield the CPU instead of spinning in HAL_Delay. */
+static void VL53L0X_PlatformDelay2ms(void)
+{
+    if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING)
+    {
+        vTaskDelay(pdMS_TO_TICKS(2U));
+    }
+    else
+    {
+        HAL_Delay(2U);
+    }
+}
+#define VL53L0X_OsDelay(...) VL53L0X_PlatformDelay2ms()
 
 
 #ifndef HAL_I2C_MODULE_ENABLED
@@ -36,11 +52,13 @@
 
 uint8_t _I2CBuffer[64];
 
+/* All transfers go through the I2C manager (I2C1, bounded timeout, bus
+ * recovery). Dev->I2cHandle is always &hi2c1 in this project. The caller
+ * (acquisition) holds the I2C lock around every VL53L0X API call. */
 int _I2CWrite(VL53L0X_DEV Dev, uint8_t *pdata, uint32_t count) {
     int status;
-    int i2c_time_out = I2C_TIME_OUT_BASE+ count* I2C_TIME_OUT_BYTE;
 
-    status = HAL_I2C_Master_Transmit(Dev->I2cHandle, Dev->I2cDevAddr, pdata, count, i2c_time_out);
+    status = I2C_Mgr_Transmit(Dev->I2cDevAddr, pdata, (uint16_t)count);
     if (status) {
         //VL6180x_ErrLog("I2C error 0x%x %d len", dev->I2cAddr, len);
         //XNUCLEO6180XA1_I2C1_Init(&hi2c1);
@@ -50,9 +68,8 @@ int _I2CWrite(VL53L0X_DEV Dev, uint8_t *pdata, uint32_t count) {
 
 int _I2CRead(VL53L0X_DEV Dev, uint8_t *pdata, uint32_t count) {
     int status;
-    int i2c_time_out = I2C_TIME_OUT_BASE+ count* I2C_TIME_OUT_BYTE;
 
-    status = HAL_I2C_Master_Receive(Dev->I2cHandle, Dev->I2cDevAddr, pdata, count, i2c_time_out);
+    status = I2C_Mgr_Receive(Dev->I2cDevAddr, pdata, (uint16_t)count);
     if (status) {
         //VL6180x_ErrLog("I2C error 0x%x %d len", dev->I2cAddr, len);
         //XNUCLEO6180XA1_I2C1_Init(&hi2c1);

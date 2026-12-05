@@ -1,6 +1,6 @@
 #include "mpu6500.h"
 #include <math.h>
-#include "i2c.h"
+#include "i2c_manager.h"
 /*=============================
     Configuration
 =============================*/
@@ -50,38 +50,21 @@ static float gyroBiasZ = 0.0f;
 static HAL_StatusTypeDef MPU6500_WriteRegister(uint8_t reg,
                                                uint8_t value)
 {
-    return HAL_I2C_Mem_Write(&hi2c1,
-                             MPU6500_I2C_ADDRESS,
-                             reg,
-                             I2C_MEMADD_SIZE_8BIT,
-                             &value,
-                             1U,
-                             HAL_MAX_DELAY);
+    /* Bounded timeout + bus recovery handled by the I2C manager. */
+    return I2C_Mgr_MemWrite(MPU6500_I2C_ADDRESS, reg, &value, 1U);
 }
 
 static HAL_StatusTypeDef MPU6500_ReadRegister(uint8_t reg,
                                               uint8_t *value)
 {
-    return HAL_I2C_Mem_Read(&hi2c1,
-                            MPU6500_I2C_ADDRESS,
-                            reg,
-                            I2C_MEMADD_SIZE_8BIT,
-                            value,
-                            1U,
-                            HAL_MAX_DELAY);
+    return I2C_Mgr_MemRead(MPU6500_I2C_ADDRESS, reg, value, 1U);
 }
 
 static HAL_StatusTypeDef MPU6500_ReadRegisters(uint8_t reg,
                                                uint8_t *buffer,
                                                uint16_t length)
 {
-    return HAL_I2C_Mem_Read(&hi2c1,
-                            MPU6500_I2C_ADDRESS,
-                            reg,
-                            I2C_MEMADD_SIZE_8BIT,
-                            buffer,
-                            length,
-                            HAL_MAX_DELAY);
+    return I2C_Mgr_MemRead(MPU6500_I2C_ADDRESS, reg, buffer, length);
 }
 HAL_StatusTypeDef MPU6500_Init(void)
 {

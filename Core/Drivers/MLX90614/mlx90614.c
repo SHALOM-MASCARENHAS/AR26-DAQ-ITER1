@@ -1,8 +1,6 @@
 #include "mlx90614.h"
 
-#include "i2c.h"
-
-#define MLX90614_TIMEOUT_MS            100U
+#include "i2c_manager.h"
 
 static HAL_StatusTypeDef MLX90614_ReadRegister(uint8_t reg, uint16_t *value)
 {
@@ -14,13 +12,12 @@ static HAL_StatusTypeDef MLX90614_ReadRegister(uint8_t reg, uint16_t *value)
         return HAL_ERROR;
     }
 
-    status = HAL_I2C_Mem_Read(&hi2c1,
-                              MLX90614_I2C_ADDRESS,
-                              reg,
-                              I2C_MEMADD_SIZE_8BIT,
-                              rxBuffer,
-                              sizeof(rxBuffer),
-                              MLX90614_TIMEOUT_MS);
+    /* SMBus read word: LSB, MSB, PEC. Bounded timeout via the I2C manager.
+     * Caller must hold the I2C lock and have selected the mux channel. */
+    status = I2C_Mgr_MemRead(MLX90614_I2C_ADDRESS,
+                             reg,
+                             rxBuffer,
+                             (uint16_t)sizeof(rxBuffer));
 
     if (status != HAL_OK)
     {

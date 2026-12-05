@@ -29,7 +29,6 @@
 #include "health.h"
 #include "acquisition.h"
 #include "logger.h"
-#include "display.h"
 #include "innovation.h"
 #include "i2c_manager.h"
 /* USER CODE END Includes */
@@ -74,13 +73,6 @@ const osThreadAttr_t LoggerTask_attributes = {
   .stack_size = 512 * 4,
   .priority = (osPriority_t) osPriorityNormal,
 };
-/* Definitions for DisplayTask */
-osThreadId_t DisplayTaskHandle;
-const osThreadAttr_t DisplayTask_attributes = {
-  .name = "DisplayTask",
-  .stack_size = 256 * 4,
-  .priority = (osPriority_t) osPriorityLow,
-};
 /* Definitions for InnovationTask */
 osThreadId_t InnovationTaskHandle;
 const osThreadAttr_t InnovationTask_attributes = {
@@ -97,27 +89,45 @@ const osThreadAttr_t InnovationTask_attributes = {
 void StartDefaultTask(void *argument);
 void StartAcquisitionTask(void *argument);
 void StartLoggerTask(void *argument);
-void StartDisplayTask(void *argument);
 void StartInnovationTask(void *argument);
 
 void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
 /* Hook prototypes */
+void vApplicationIdleHook(void);
 void vApplicationStackOverflowHook(xTaskHandle xTask, signed char *pcTaskName);
 void vApplicationMallocFailedHook(void);
+
+/* USER CODE BEGIN 2 */
+void vApplicationIdleHook( void )
+{
+   /* Feeds the CPU-load measurement (see health.c). Must never block. */
+   Health_IdleHook();
+}
+/* USER CODE END 2 */
 
 /* USER CODE BEGIN 4 */
 void vApplicationStackOverflowHook(xTaskHandle xTask, signed char *pcTaskName)
 {
-   /* Run time stack overflow checking is performed if
-   configCHECK_FOR_STACK_OVERFLOW is defined to 1 or 2. This hook function is
-   called if a stack overflow is detected. */
+   /* A stack overflow means RAM next to that stack is already corrupted.
+    * Continuing could write garbage into the FAT file system, so the safe
+    * recovery is a clean reset: the logger re-mounts and opens a new file
+    * within ~1 s. After the reset HEALTH_FLAG_RESET_SOFTWARE is visible in
+    * the FaultFlags log column (RCC SFTRSTF). */
+   (void)xTask;
+   (void)pcTaskName;
+   Health_SetSystemFlag(HEALTH_FLAG_STACK_OVERFLOW);
+   NVIC_SystemReset();
 }
 /* USER CODE END 4 */
 
 /* USER CODE BEGIN 5 */
 void vApplicationMallocFailedHook(void)
 {
+   /* Only possible while RTOS objects are created at start-up (heap_4).
+    * Flag it; the affected task/object handle will be NULL. */
+   Health_SetSystemFlag(HEALTH_FLAG_MALLOC_FAILED);
+
    /* vApplicationMallocFailedHook() will only be called if
    configUSE_MALLOC_FAILED_HOOK is set to 1 in FreeRTOSConfig.h. It is a hook
    function that will get called if a call to pvPortMalloc() fails.
@@ -167,14 +177,15 @@ void MX_FREERTOS_Init(void) {
   /* creation of LoggerTask */
   LoggerTaskHandle = osThreadNew(StartLoggerTask, NULL, &LoggerTask_attributes);
 
-  /* creation of DisplayTask */
-  DisplayTaskHandle = osThreadNew(StartDisplayTask, NULL, &DisplayTask_attributes);
-
   /* creation of InnovationTask */
   InnovationTaskHandle = osThreadNew(StartInnovationTask, NULL, &InnovationTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
-  /* add threads, ... */
+  /* Stack head-room monitoring (StackMin_words log column). */
+  Health_RegisterTask(defaultTaskHandle);
+  Health_RegisterTask(AcquisitionTaskHandle);
+  Health_RegisterTask(LoggerTaskHandle);
+  Health_RegisterTask(InnovationTaskHandle);
   /* USER CODE END RTOS_THREADS */
 
   /* USER CODE BEGIN RTOS_EVENTS */
@@ -238,26 +249,6 @@ void StartLoggerTask(void *argument)
 	  osDelay(LOGGER_TASK_PERIOD_MS);
   }
   /* USER CODE END StartLoggerTask */
-}
-
-/* USER CODE BEGIN Header_StartDisplayTask */
-/**
-* @brief Function implementing the DisplayTask thread.
-* @param argument: Not used
-* @retval None
-*/
-/* USER CODE END Header_StartDisplayTask */
-void StartDisplayTask(void *argument)
-{
-  /* USER CODE BEGIN StartDisplayTask */
-	Display_Init();
-  /* Infinite loop */
-  for(;;)
-  {
-	  Display_Task();
-	  osDelay(DISPLAY_TASK_PERIOD_MS);
-  }
-  /* USER CODE END StartDisplayTask */
 }
 
 /* USER CODE BEGIN Header_StartInnovationTask */

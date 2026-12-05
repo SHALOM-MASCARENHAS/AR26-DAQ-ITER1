@@ -1,6 +1,6 @@
 #include "tca9548a.h"
 
-#include "i2c.h"
+#include "i2c_manager.h"
 
 /*==============================================================================
  * Private Function Prototypes
@@ -22,11 +22,9 @@ static HAL_StatusTypeDef TCA9548A_Read(uint8_t *value);
  */
 static HAL_StatusTypeDef TCA9548A_Write(uint8_t value)
 {
-    return HAL_I2C_Master_Transmit(&hi2c1,
-                                   TCA9548A_I2C_ADDRESS,
-                                   &value,
-                                   1U,
-                                   HAL_MAX_DELAY);
+    /* Bounded timeout + bus recovery handled by the I2C manager.
+     * Caller must hold the I2C lock (see I2C_Lock()). */
+    return I2C_Mgr_Transmit(TCA9548A_I2C_ADDRESS, &value, 1U);
 }
 
 /**
@@ -43,11 +41,7 @@ static HAL_StatusTypeDef TCA9548A_Read(uint8_t *value)
         return HAL_ERROR;
     }
 
-    return HAL_I2C_Master_Receive(&hi2c1,
-                                  TCA9548A_I2C_ADDRESS,
-                                  value,
-                                  1U,
-                                  HAL_MAX_DELAY);
+    return I2C_Mgr_Receive(TCA9548A_I2C_ADDRESS, value, 1U);
 }
 
 /*==============================================================================

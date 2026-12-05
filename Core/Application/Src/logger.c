@@ -9,14 +9,14 @@
 #include "health.h"
 
 #include "fatfs.h"
-#include "rtc.h"
+#include "i2c_manager.h"
 #include "gpio.h"
 /* Private Defines ----------------------------------------------------------*/
 
 #define LOGGER_SYNC_PERIOD_MS      1000U
 
 #define LOGGER_FILENAME_LENGTH       32U
-#define LOGGER_LINE_BUFFER_SIZE     256U
+#define LOGGER_LINE_BUFFER_SIZE     320U
 /* Private Types ------------------------------------------------------------*/
 
 typedef struct
@@ -47,8 +47,6 @@ static bool Logger_Mount(void);
 static bool Logger_OpenFile(void);
 static void Logger_Close(void);
 
-static bool Logger_GetRTC(RTC_DateTypeDef *date,
-                          RTC_TimeTypeDef *time);
 static bool Logger_FileExists(const char *filename);
 static void Logger_CreateFilename(void);
 
@@ -82,21 +80,6 @@ void Logger_Task(void)
 {
     (void)Logger_Service();
 }
-static bool Logger_GetRTC(RTC_DateTypeDef *date,
-                          RTC_TimeTypeDef *time)
-{
-    if (HAL_RTC_GetTime(&hrtc, time, RTC_FORMAT_BIN) != HAL_OK)
-    {
-        return false;
-    }
-
-    if (HAL_RTC_GetDate(&hrtc, date, RTC_FORMAT_BIN) != HAL_OK)
-    {
-        return false;
-    }
-
-    return true;
-}
 static bool Logger_FileExists(const char *filename)
 {
     FILINFO fileInfo;
@@ -105,50 +88,20 @@ static bool Logger_FileExists(const char *filename)
 }
 static void Logger_CreateFilename(void)
 {
-    RTC_DateTypeDef date;
-    RTC_TimeTypeDef time;
-
+    /* RTC removed (no LSE dependency at boot): sequential file names.
+     * DAQ1.CSV, DAQ2.CSV, ... first free index is used. */
     uint32_t index = 1U;
 
-    bool rtcValid =
-        Logger_GetRTC(&date, &time) &&
-        (date.Month >= 1U) &&
-        (date.Month <= 12U) &&
-        (date.Date >= 1U) &&
-        (date.Date <= 31U);
-
-    if (rtcValid)
+    do
     {
-        do
-        {
-            snprintf(logger.filename,
-                     sizeof(logger.filename),
-                     "%02u%02u%02u_%02u%02u%02u_DAQ%lu.CSV",
-                     date.Year,
-                     date.Month,
-                     date.Date,
-                     time.Hours,
-                     time.Minutes,
-                     time.Seconds,
-                     (unsigned long)index);
+        snprintf(logger.filename,
+                 sizeof(logger.filename),
+                 "DAQ%lu.CSV",
+                 (unsigned long)index);
 
-            index++;
+        index++;
 
-        } while (Logger_FileExists(logger.filename));
-    }
-    else
-    {
-        do
-        {
-            snprintf(logger.filename,
-                     sizeof(logger.filename),
-                     "DAQ%lu.CSV",
-                     (unsigned long)index);
-
-            index++;
-
-        } while (Logger_FileExists(logger.filename));
-    }
+    } while (Logger_FileExists(logger.filename));
 }
 static bool Logger_Mount(void)
 {
@@ -258,7 +211,14 @@ static bool Logger_WriteHeader(void)
     	"Yaw_deg,"
     	"IMUTemp_C,"
     	"TireTempLeft_C,"
-    	"TireTempRight_C\r\n";
+    	"TireTempRight_C,"
+        /* Diagnostics: appended at the end so existing plots keep working. */
+        "CPU_pct,"
+        "AcqMax_us,"
+        "StackMin_words,"
+        "I2C_errors,"
+        "I2C_recoveries,"
+        "FaultFlags\r\n";
 
     UINT headerLength = (UINT)strlen(header);
 
@@ -276,6 +236,10 @@ static bool Logger_WriteHeader(void)
 static bool Logger_WriteRecord(void)
 {
     int length;
+    I2C_Stats_t i2cStats;
+    const uint32_t cpuPermille = Health_GetCpuLoadPermille();
+
+    I2C_Mgr_GetStats(&i2cStats);
 
     length = snprintf(
         logger.lineBuffer,
@@ -303,7 +267,14 @@ static bool Logger_WriteRecord(void)
 		"%.2f,"
 		"%.2f,"
 		"%.2f,"
-		"%.2f\r\n",
+		"%.2f,"
+        /* Diagnostics */
+        "%lu.%lu,"
+        "%lu,"
+        "%lu,"
+        "%lu,"
+        "%lu,"
+        "0x%08lX\r\n",
 
         (unsigned long)(g_daqData.timestamp_ms - logger.loggerStartTick),
 
@@ -335,7 +306,15 @@ static bool Logger_WriteRecord(void)
 		g_daqData.imuTemperature,
 
         g_daqData.tireTempLeft,
-        g_daqData.tireTempRight);
+        g_daqData.tireTempRight,
+
+        (unsigned long)(cpuPermille / 10U),
+        (unsigned long)(cpuPermille % 10U),
+        (unsigned long)Health_GetAcquisitionMaxUs(),
+        (unsigned long)Health_GetStackMinFreeWords(),
+        (unsigned long)i2cStats.errorCount,
+        (unsigned long)i2cStats.recoveryCount,
+        (unsigned long)Health_GetFaultFlags());
 
     if ((length < 0) || ((size_t)length >= sizeof(logger.lineBuffer)))
     {
