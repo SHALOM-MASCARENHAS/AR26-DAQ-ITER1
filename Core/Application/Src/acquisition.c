@@ -49,7 +49,6 @@ static volatile uint32_t rpmPeriodTicks   = 0U;
 static volatile uint32_t leftLastEdgeTick  = 0U;
 static volatile uint32_t rightLastEdgeTick = 0U;
 static volatile uint32_t rpmLastEdgeTick   = 0U;
-static uint32_t lastVL53Tick = 0;
 static uint32_t lastMLXTick  = 0;
 #define TPS_MAX_VOLTAGE        2.85f
 static float ADC_To_Voltage(uint16_t raw)
@@ -103,6 +102,35 @@ static float ADC_To_BatteryVoltage(uint16_t raw)
     /* After your PCB modification, this measures the 3.3 V rail */
     return ADC_To_Voltage(raw);
 }
+/**
+ * Read one MLX90614 behind the TCA9548A.
+ *
+ * The bus lock is held across mux select + read + deselect so no other
+ * transaction can ever land on the wrong mux channel. The mux is always
+ * deselected afterwards, even if the read failed.
+ */
+static HAL_StatusTypeDef Acq_ReadTireTemp(uint8_t muxChannel, float *tempC)
+{
+    HAL_StatusTypeDef status;
+
+    if (!I2C_Lock())
+    {
+        return HAL_BUSY;
+    }
+
+    status = TCA9548A_SelectChannel(muxChannel);
+
+    if (status == HAL_OK)
+    {
+        status = MLX90614_ReadObjectTemperature(tempC);
+        (void)TCA9548A_DisableAll();
+    }
+
+    I2C_Unlock();
+
+    return status;
+}
+
 /*=============================
     Public Functions
 =============================*/
@@ -212,7 +240,10 @@ void Acquisition_Init(void)
         Health_SetDeviceStatus(DEVICE_IMU, DEVICE_ERROR);
     }
 
-    if (VL53L0X_Init(&hi2c1) == VL53L0X_OK)
+    /* Init (calibration, runs once pre-scheduler) then start back-to-back
+     * continuous ranging so the runtime path never waits for a measurement. */
+    if ((VL53L0X_Init(&hi2c1) == VL53L0X_OK) &&
+        (VL53L0X_StartContinuous(VL53L0X_TIMING_BUDGET_US) == VL53L0X_OK))
     {
         Health_SetDeviceStatus(DEVICE_VL53L0X, DEVICE_OK);
     }
@@ -225,6 +256,7 @@ void Acquisition_Init(void)
 void Acquisition_Task(void)
 {
 	uint32_t startTime = HAL_GetTick();
+	const uint32_t startCycles = DWT->CYCCNT;  /* loop-time statistic */
     g_daqData.timestamp_ms = HAL_GetTick();
 
     /* Raw ADC values */
@@ -361,18 +393,20 @@ void Acquisition_Task(void)
 
     float temperature;
 
-    I2C_Lock();
+    HAL_StatusTypeDef imuStatus = HAL_BUSY;
 
-    HAL_StatusTypeDef imuStatus =
-        MPU6500_ReadAll(&ax,
-                        &ay,
-                        &az,
-                        &gx,
-                        &gy,
-                        &gz,
-                        &temperature);
+    if (I2C_Lock())
+    {
+        imuStatus = MPU6500_ReadAll(&ax,
+                                    &ay,
+                                    &az,
+                                    &gx,
+                                    &gy,
+                                    &gz,
+                                    &temperature);
 
-    I2C_Unlock();
+        I2C_Unlock();
+    }
 
     if (imuStatus == HAL_OK)
     {
@@ -441,91 +475,82 @@ void Acquisition_Task(void)
         Health_SetDeviceStatus(DEVICE_IMU,
                                DEVICE_ERROR);
     }
+    /* Tyre temperatures: 10 Hz, both sensors behind the TCA9548A. */
     if ((now - lastMLXTick) >= 100U)
     {
         lastMLXTick = now;
-        I2C_Lock();
 
-    if (TCA9548A_SelectChannel(0) == HAL_OK)
-    {
-        if (MLX90614_ReadObjectTemperature(&g_daqData.tireTempLeft) == HAL_OK)
+        if (Acq_ReadTireTemp(TCA9548A_CHANNEL_LEFT_MLX,
+                             &g_daqData.tireTempLeft) == HAL_OK)
         {
-            Health_SetDeviceStatus(DEVICE_MLX90614_LEFT,
-                                   DEVICE_OK);
+            Health_SetDeviceStatus(DEVICE_MLX90614_LEFT, DEVICE_OK);
         }
         else
         {
             g_daqData.tireTempLeft = NAN;
-
-            Health_SetDeviceStatus(DEVICE_MLX90614_LEFT,
-                                   DEVICE_ERROR);
+            Health_SetDeviceStatus(DEVICE_MLX90614_LEFT, DEVICE_ERROR);
         }
 
-        TCA9548A_DisableAll();
-    }
-    else
-    {
-        g_daqData.tireTempLeft = NAN;
-
-        Health_SetDeviceStatus(DEVICE_MLX90614_LEFT,
-                               DEVICE_ERROR);
-    }
-
-    I2C_Unlock();
-    I2C_Lock();
-
-    if (TCA9548A_SelectChannel(1) == HAL_OK)
-    {
-        if (MLX90614_ReadObjectTemperature(&g_daqData.tireTempRight) == HAL_OK)
+        if (Acq_ReadTireTemp(TCA9548A_CHANNEL_RIGHT_MLX,
+                             &g_daqData.tireTempRight) == HAL_OK)
         {
-            Health_SetDeviceStatus(DEVICE_MLX90614_RIGHT,
-                                   DEVICE_OK);
+            Health_SetDeviceStatus(DEVICE_MLX90614_RIGHT, DEVICE_OK);
         }
         else
         {
             g_daqData.tireTempRight = NAN;
-
-            Health_SetDeviceStatus(DEVICE_MLX90614_RIGHT,
-                                   DEVICE_ERROR);
+            Health_SetDeviceStatus(DEVICE_MLX90614_RIGHT, DEVICE_ERROR);
         }
-
-        TCA9548A_DisableAll();
     }
-    else
+
+    /*=============================
+        VL53L0X ride height (non-blocking)
+
+        The sensor ranges continuously (~1 sample per timing budget).
+        Each cycle costs one status-register read; the result is fetched
+        only when a new sample is ready. No waiting, no HAL_Delay.
+    =============================*/
     {
-        g_daqData.tireTempRight = NAN;
+        uint16_t distance = 0U;
+        VL53L0X_Status_t vl53Status = VL53L0X_ERROR;
 
-        Health_SetDeviceStatus(DEVICE_MLX90614_RIGHT,
-                               DEVICE_ERROR);
-    }
-    I2C_Unlock();
-    }
-
-    if ((now - lastVL53Tick) >= 50U)
-    {
-        lastVL53Tick = now;
-
-        uint16_t distance;
-
-        I2C_Lock();
-
-        VL53L0X_Status_t vl53Status =
-            VL53L0X_ReadDistance(&distance);
-
-        I2C_Unlock();
-
-        if (vl53Status == VL53L0X_OK)
+        if (I2C_Lock())
         {
-            g_daqData.rideHeightMm = (float)distance;
-            Health_SetDeviceStatus(DEVICE_VL53L0X, DEVICE_OK);
+            vl53Status = VL53L0X_Poll(&distance);
+            I2C_Unlock();
         }
-        else
+
+        switch (vl53Status)
         {
-            g_daqData.rideHeightMm = NAN;
-            Health_SetDeviceStatus(DEVICE_VL53L0X, DEVICE_ERROR);
+            case VL53L0X_OK:
+                g_daqData.rideHeightMm = (float)distance;
+                Health_SetDeviceStatus(DEVICE_VL53L0X, DEVICE_OK);
+                break;
+
+            case VL53L0X_NOT_READY:
+                /* No new sample this cycle: keep the last value. */
+                break;
+
+            case VL53L0X_RANGE_INVALID:
+                /* Sensor fine, target out of range / weak signal. */
+                g_daqData.rideHeightMm = NAN;
+                Health_SetDeviceStatus(DEVICE_VL53L0X, DEVICE_OK);
+                break;
+
+            case VL53L0X_NOT_PRESENT:
+                /* Init failed at boot; status already DEVICE_ERROR. */
+                g_daqData.rideHeightMm = NAN;
+                break;
+
+            default:
+                g_daqData.rideHeightMm = NAN;
+                Health_SetDeviceStatus(DEVICE_VL53L0X, DEVICE_ERROR);
+                break;
         }
     }
+
     acquisitionTime = HAL_GetTick() - startTime;
+    Health_ReportAcquisitionCycles(DWT->CYCCNT - startCycles);
 }
 void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim)
 {
