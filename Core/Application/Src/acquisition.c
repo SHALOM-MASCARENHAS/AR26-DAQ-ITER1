@@ -410,16 +410,20 @@ void Acquisition_Task(void)
 
     if (imuStatus == HAL_OK)
     {
-        /*
-         * IMPORTANT:
-         * Change these mappings if your MPU orientation differs.
-         * This assumes:
-         *
-         * Sensor X = Vehicle Forward
-         * Sensor Y = Vehicle Left
-         * Sensor Z = Vehicle Up
-         */
+        /* Map sensor axes to vehicle axes (mounting set in app_config.h).
+         * Same map for accel and gyro so angles stay consistent. */
+        const float accSensor[3] = { ax, ay, az };
+        const float gyrSensor[3] = { gx, gy, gz };
 
+        ax = IMU_FWD_SIGN  * accSensor[IMU_FWD_AXIS];
+        ay = IMU_LEFT_SIGN * accSensor[IMU_LEFT_AXIS];
+        az = IMU_UP_SIGN   * accSensor[IMU_UP_AXIS];
+
+        gx = IMU_FWD_SIGN  * gyrSensor[IMU_FWD_AXIS];
+        gy = IMU_LEFT_SIGN * gyrSensor[IMU_LEFT_AXIS];
+        gz = IMU_UP_SIGN   * gyrSensor[IMU_UP_AXIS];
+
+        /* Vehicle frame: X = forward, Y = left, Z = up. */
         g_daqData.accelLongitudinal = ax;
         g_daqData.accelLateral      = ay;
         g_daqData.accelVertical     = az;

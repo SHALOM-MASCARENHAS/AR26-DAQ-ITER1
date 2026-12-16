@@ -47,6 +47,27 @@ extern "C" {
 
 #define ENGINE_PULSES_PER_REV        1U
 /*=============================
+    IMU mounting (MPU6500 -> vehicle axes)
+
+    vehicle axis = SIGN * sensor axis[INDEX]
+    INDEX: 0 = sensor X, 1 = sensor Y, 2 = sensor Z
+    SIGN : +1.0f or -1.0f
+    Applied identically to accelerometer and gyro.
+
+    Bench check (board held still, gravity only):
+      board flat            -> VertAccel_G = +1.0
+      front edge pointing up -> LongAccel_G = +1.0
+      left edge pointing up  -> LatAccel_G  = +1.0
+=============================*/
+
+#define IMU_FWD_AXIS        0U
+#define IMU_FWD_SIGN       (+1.0f)
+#define IMU_LEFT_AXIS       1U
+#define IMU_LEFT_SIGN      (+1.0f)
+#define IMU_UP_AXIS         2U
+#define IMU_UP_SIGN        (-1.0f)   /* module mounted chip-side down */
+
+/*=============================
     VL53L0X
 =============================*/
 
