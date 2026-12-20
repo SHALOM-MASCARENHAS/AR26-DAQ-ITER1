@@ -1,0 +1,4 @@
+host/out/
+host/ui_host
+*.o
+build/
