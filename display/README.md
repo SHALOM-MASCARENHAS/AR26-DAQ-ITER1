@@ -1,6 +1,6 @@
 # ARION display (ESP32-S3 CrowPanel 3.5")
 
-`esp32/` is the dashboard firmware, v8.3 (2026-12-20). It adds three things to the GRAPHS page: bigger graphs,
+`esp32/` is the dashboard firmware, v8.3.1 (2026-12-20). It adds three things to the GRAPHS page: bigger graphs,
 a TinyML 2 s prediction, and freeze + scrub.
 
 - To build in Arduino IDE 2.x, open `esp32/DISPLAYCODE/DISPLAYCODE.ino`. Use board "ESP32S3 Dev Module",

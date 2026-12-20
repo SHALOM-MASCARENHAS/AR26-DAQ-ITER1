@@ -2981,6 +2981,11 @@ static float smTpsF = 0, smBrkF = 0;                   // bar fill fractions 0..
 static int gRpmShown = 0; static uint32_t gRpmShownMs = 0;   // steady RPM digits (10 Hz, rounded to 50)
 static char gLastCmd[20] = "--"; static uint8_t gLastChk = CHK_NONE; static uint32_t gLastCmdMs = 0, gCmdCount = 0;
 static int8_t gPressIdx = -1;                          // widget/row under the finger (press feedback)
+static bool gGestureUsed = false;                        // this touch already did something (no TAP / swipe action)
+// v8.3.1 GRAPHS: press and HOLD a slot chip = clear it (OFF). Fires while the finger is still down, once the hold time
+// has passed without the finger leaving the chip; the TAP on release is then ignored (no "next parameter" as well).
+static constexpr uint32_t GSLOT_HOLD_MS = 600;
+static uint32_t gSlotHoldMs = 0;                         // press time on a slot chip, 0 = no hold running
 
 // ---- critical alerts (MAIN only) ----
 enum : uint8_t { AL_NONE, AL_FAULT, AL_ENGINE, AL_BRAKES, AL_BATT, AL_SDERR };
@@ -3286,6 +3291,12 @@ bool navLinkAlive(uint32_t now) { const uint32_t t = gNavHbMs; return gNavHbCoun
 
 void uiService(uint32_t now)   // timeouts (gUiMtx held); NVS is prefsService(), called outside the lock
 {
+  if (gSlotHoldMs && (uiPage != PG_GRAPH || gTouchMode != TM_BUTTON || gPressIdx < 0 || gPressIdx >= 5)) gSlotHoldMs = 0;   // lifted / slid off
+  if (gSlotHoldMs && msSince(now, gSlotHoldMs) >= GSLOT_HOLD_MS) {
+    const int s = gPressIdx; gSlotHoldMs = 0; gGestureUsed = true; gPressIdx = -1;
+    if (cfg.gp[s] != GP_OFF) { cfg.gp[s] = GP_OFF; prefsTouch(); toast("SLOT CLEARED", C_AMBER, 900); act("SLOT CLEARED"); }
+    if (nav.edit && nav.focus[PG_GRAPH] == s) nav.edit = false;
+  }
   const bool scrub = gGrFrz.on && uiPage == PG_GRAPH && nav.focus[PG_GRAPH] == 5;    // v8.3: the frozen cursor never times out
   if (nav.edit && !scrub && (uint32_t)(now - nav.lastNavMs) >= EDIT_TIMEOUT_MS) { nav.edit = false; act("EDIT TIMEOUT"); }
   if (nav.armedId >= 0 && (int32_t)(now - nav.armedUntil) >= 0) disarm();
@@ -3315,7 +3326,7 @@ void uiService(uint32_t now)   // timeouts (gUiMtx held); NVS is prefsService(),
 // =====================================================================================
 // ===================== touch: press feedback, slider drag, list scroll ================
 // =====================================================================================
-static int16_t gTouchX0 = 0, gTouchY0 = 0; static bool gGestureUsed = false;
+static int16_t gTouchX0 = 0, gTouchY0 = 0;
 
 static int setHit(int x, int y, bool &onTrack)       // SETUP item under a screen point
 {
@@ -3362,6 +3373,8 @@ void uiHandle(const Ev &e)
         if (i >= 0) {
           gTouchMode = TM_BUTTON; gPressIdx = (int8_t)i;
           if (GROUPS[uiPage].w[i].id == G_FREEZE && gGrFrz.on) gTouchMode = TM_SCRUB;   // v8.3: drag = cursor, tap = live
+          const WId id = GROUPS[uiPage].w[i].id;
+          if (id >= G_SLOT0 && id <= G_SLOT4) { const uint32_t t = millis(); gSlotHoldMs = t ? t : 1; }   // v8.3.1: hold = clear
         }
       }
       break; }
@@ -3378,7 +3391,7 @@ void uiHandle(const Ev &e)
       }
       break;
     case EV_RELEASE:
-      gTouchMode = TM_NONE;
+      gTouchMode = TM_NONE; gSlotHoldMs = 0;
       break;
     case EV_SWIPE_L: case EV_SWIPE_R:                       // v6: horizontal = mode
       gPressIdx = -1;
@@ -5743,6 +5756,10 @@ static void graphChip(int i, uint32_t now)
   if (p == GP_OFF || p >= GP_COUNT) { txtM("+ ADD", r.x + r.w / 2, r.y + r.h / 2 + 1, F16, edit ? C_WHITE : C_DIM, AL_C); return; }
   const GDef &d = GDEF[p];
   fb.fillRect(r.x + 9, r.y + 4, r.w - 18, edit ? 4 : 3, col);
+  if (pr && gSlotHoldMs) {                                        // v8.3.1: press-and-hold progress (full = cleared)
+    const float f = fminf(1.0f, msSince(now, gSlotHoldMs) / (float)GSLOT_HOLD_MS); const int bw = (int)((r.w - 18) * f);
+    if (bw > 0) { fb.fillRect(r.x + 9, r.y + r.h - 4, bw, 2, C_AMBER); zoneGfx(r.x + 9, r.y + r.h - 4, bw, 2); }
+  }
   const int nx = r.x + 9, rr = r.x + r.w - 9, ny = r.y + 11, yb = r.y + r.h - 6;
   const int nw = txt(d.name, nx, ny, F11, edit ? C_WHITE : C_LABEL);
   // value: live, or at the cursor when frozen (amber = "this is the frozen moment, not now")

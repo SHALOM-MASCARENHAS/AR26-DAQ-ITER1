@@ -1,3 +1,9 @@
+# v8.3.1 (2026-12-20) - hold a slot to clear it
+- GRAPHS: press and HOLD a slot chip for 0.6 s = that slot is cleared (OFF, "SLOT CLEARED" toast). An amber bar fills along
+  the chip's bottom edge while you hold; sliding off the chip or lifting early cancels. A short tap still = next parameter,
+  and the release after a hold does not also step it. Knob: unchanged (PUSH on the slot, turn to OFF); LONG PUSH stays HOME/SETUP.
+- Host harness 554,487 checks, 0 failures.
+
 # v8.3 (2026-12-20) - GRAPHS: bigger, TinyML prediction, freeze + scrub
 - Bigger: chips 48 px (were 64) and the bottom WINDOW/MODE/REFRESH row is gone (controls are now pills in the plot's axis row:
   MODE, WINDOW, AI). Lanes: 5 traces 36 px (v8.2 33), 4 = 46 (45), 3 = 62, 1 = 199 (180), and the plot is wider.

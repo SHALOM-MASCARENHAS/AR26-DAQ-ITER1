@@ -420,6 +420,10 @@ static void graphChip(int i, uint32_t now)
   if (p == GP_OFF || p >= GP_COUNT) { txtM("+ ADD", r.x + r.w / 2, r.y + r.h / 2 + 1, F16, edit ? C_WHITE : C_DIM, AL_C); return; }
   const GDef &d = GDEF[p];
   fb.fillRect(r.x + 9, r.y + 4, r.w - 18, edit ? 4 : 3, col);
+  if (pr && gSlotHoldMs) {                                        // v8.3.1: press-and-hold progress (full = cleared)
+    const float f = fminf(1.0f, msSince(now, gSlotHoldMs) / (float)GSLOT_HOLD_MS); const int bw = (int)((r.w - 18) * f);
+    if (bw > 0) { fb.fillRect(r.x + 9, r.y + r.h - 4, bw, 2, C_AMBER); zoneGfx(r.x + 9, r.y + r.h - 4, bw, 2); }
+  }
   const int nx = r.x + 9, rr = r.x + r.w - 9, ny = r.y + 11, yb = r.y + r.h - 6;
   const int nw = txt(d.name, nx, ny, F11, edit ? C_WHITE : C_LABEL);
   // value: live, or at the cursor when frozen (amber = "this is the frozen moment, not now")

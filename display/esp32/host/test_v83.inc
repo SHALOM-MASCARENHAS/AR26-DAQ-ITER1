@@ -14,6 +14,22 @@ static void testGraphs83()
   { const int l5 = (GLN_H - 4 * 4) / 5, l4 = (GLN_H - 3 * 4) / 4;
     CHECK(l5 >= 36 && l4 >= 46, "v8.3: lanes 5 x %d px, 4 x %d px (v8.2: 33 / 45)", l5, l4);
     CHECK(GCH_H == 48 && GPL_Y == 62 && GPL_Y + GPL_H == Y1, "v8.3: chips 48 px, plot card 62..312"); }
+  // 0. press and HOLD a slot chip = clear it (touch). Short tap still = next parameter.
+  { cfg = CFG_DEFAULT; uiGoPage(PG_GRAPH, 1); const Rect r = GROUPS[PG_GRAPH].w[1].r;      // slot 2 = SPEED
+    Ev e{EV_PRESS, (int16_t)(r.x + 20), (int16_t)(r.y + 20)}; uiHandle(e); logic(300);
+    CHECK(cfg.gp[1] == GP_SPEED, "v8.3.1: 0.3 s press does not clear yet");
+    gRec = true; gT.clear(); gC.clear(); gG.clear(); render(); gRec = false; layoutCheck("v8.3.1 hold progress");
+    logic(400); CHECK(cfg.gp[1] == GP_OFF, "v8.3.1: hold 0.7 s on a slot = cleared (got %s)", GDEF[cfg.gp[1]].name);
+    e.type = EV_RELEASE; uiHandle(e); e.type = EV_TAP; uiHandle(e);
+    CHECK(cfg.gp[1] == GP_OFF, "v8.3.1: the release after a hold does not also pick the next parameter");
+    CHECK(cfgValid(cfg), "v8.3.1: cleared set is valid");
+    tapAt(r.x + 20, r.y + 20); CHECK(cfg.gp[1] != GP_OFF, "v8.3.1: a short tap still picks the next parameter (%s)", GDEF[cfg.gp[1]].name);
+    cfg = CFG_DEFAULT; e = Ev{EV_PRESS, (int16_t)(r.x + 20), (int16_t)(r.y + 20)}; uiHandle(e); logic(200);
+    e.type = EV_MOVE; e.y = (int16_t)(r.y + r.h + 40); uiHandle(e); logic(600); e.type = EV_RELEASE; uiHandle(e);
+    CHECK(cfg.gp[1] == GP_SPEED, "v8.3.1: sliding off the chip cancels the hold");
+    const Rect w = GROUPS[PG_GRAPH].w[7].r; cfg.gwin = 1; e = Ev{EV_PRESS, (int16_t)(w.x + 10), (int16_t)(w.y + 10)}; uiHandle(e); logic(900); e.type = EV_RELEASE; uiHandle(e);
+    CHECK(cfg.gwin == 1 && !memcmp(cfg.gp, CFG_DEFAULT.gp, 5), "v8.3.1: holding WINDOW does nothing");
+    cfg = CFG_DEFAULT; }
   // 1. the C inference reproduces the trained model (test vector written by train.py)
   { float y[PM_NO]; predForward(PM_TEST_X, y); float e = 0; for (int i = 0; i < PM_NO; i++) e = fmaxf(e, fabsf(y[i] - PM_TEST_Y[i]));
     CHECK(e < 1e-4f, "v8.3: C model == python model (max diff %.2g)", e); }
