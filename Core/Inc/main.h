@@ -63,6 +63,8 @@ void Error_Handler(void);
 #define BRAKE_FRONT_GPIO_Port GPIOA
 #define BRAKE_REAR_Pin GPIO_PIN_1
 #define BRAKE_REAR_GPIO_Port GPIOA
+#define RPM_Pin GPIO_PIN_2
+#define RPM_GPIO_Port GPIOA
 #define THROTTLE_Pin GPIO_PIN_3
 #define THROTTLE_GPIO_Port GPIOA
 #define EXT_LED1_Pin GPIO_PIN_4
@@ -77,8 +79,6 @@ void Error_Handler(void);
 #define BATTERY_CHECK_GPIO_Port GPIOB
 #define INN_LED3_Pin GPIO_PIN_2
 #define INN_LED3_GPIO_Port GPIOB
-#define RPM_Pin GPIO_PIN_10
-#define RPM_GPIO_Port GPIOB
 #define INN_LED4_Pin GPIO_PIN_12
 #define INN_LED4_GPIO_Port GPIOB
 #define INN_LED5_Pin GPIO_PIN_13

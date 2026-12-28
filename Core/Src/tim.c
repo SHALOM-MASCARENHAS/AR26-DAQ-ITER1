@@ -103,23 +103,23 @@ void HAL_TIM_Base_MspInit(TIM_HandleTypeDef* tim_baseHandle)
     __HAL_RCC_GPIOA_CLK_ENABLE();
     __HAL_RCC_GPIOB_CLK_ENABLE();
     /**TIM2 GPIO Configuration
+    PA2     ------> TIM2_CH3
     PA5     ------> TIM2_CH1
-    PB10     ------> TIM2_CH3
     PB3     ------> TIM2_CH2
     */
-    GPIO_InitStruct.Pin = WHEEL_LEFT_Pin;
+    GPIO_InitStruct.Pin = RPM_Pin|WHEEL_LEFT_Pin;
     GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
     GPIO_InitStruct.Pull = GPIO_NOPULL;
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
     GPIO_InitStruct.Alternate = GPIO_AF1_TIM2;
-    HAL_GPIO_Init(WHEEL_LEFT_GPIO_Port, &GPIO_InitStruct);
+    HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
-    GPIO_InitStruct.Pin = RPM_Pin|WHEEL_RIGHT_Pin;
+    GPIO_InitStruct.Pin = WHEEL_RIGHT_Pin;
     GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
     GPIO_InitStruct.Pull = GPIO_NOPULL;
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
     GPIO_InitStruct.Alternate = GPIO_AF1_TIM2;
-    HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+    HAL_GPIO_Init(WHEEL_RIGHT_GPIO_Port, &GPIO_InitStruct);
 
     /* TIM2 interrupt Init */
     HAL_NVIC_SetPriority(TIM2_IRQn, 5, 0);
@@ -142,13 +142,13 @@ void HAL_TIM_Base_MspDeInit(TIM_HandleTypeDef* tim_baseHandle)
     __HAL_RCC_TIM2_CLK_DISABLE();
 
     /**TIM2 GPIO Configuration
+    PA2     ------> TIM2_CH3
     PA5     ------> TIM2_CH1
-    PB10     ------> TIM2_CH3
     PB3     ------> TIM2_CH2
     */
-    HAL_GPIO_DeInit(WHEEL_LEFT_GPIO_Port, WHEEL_LEFT_Pin);
+    HAL_GPIO_DeInit(GPIOA, RPM_Pin|WHEEL_LEFT_Pin);
 
-    HAL_GPIO_DeInit(GPIOB, RPM_Pin|WHEEL_RIGHT_Pin);
+    HAL_GPIO_DeInit(WHEEL_RIGHT_GPIO_Port, WHEEL_RIGHT_Pin);
 
     /* TIM2 interrupt Deinit */
     HAL_NVIC_DisableIRQ(TIM2_IRQn);
