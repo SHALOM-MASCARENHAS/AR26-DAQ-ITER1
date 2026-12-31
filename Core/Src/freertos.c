@@ -31,6 +31,7 @@
 #include "logger.h"
 #include "innovation.h"
 #include "i2c_manager.h"
+#include "daq_link.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -186,6 +187,9 @@ void MX_FREERTOS_Init(void) {
   Health_RegisterTask(AcquisitionTaskHandle);
   Health_RegisterTask(LoggerTaskHandle);
   Health_RegisterTask(InnovationTaskHandle);
+
+  /* UART link to the display PCB (USART1). Creates and registers its own task. */
+  DaqLink_Start();
   /* USER CODE END RTOS_THREADS */
 
   /* USER CODE BEGIN RTOS_EVENTS */
@@ -245,6 +249,7 @@ void StartLoggerTask(void *argument)
   /* Infinite loop */
   for(;;)
   {
+	  if (DaqLink_LoggerHook()) continue;   /* display is reading the SD card */
 	  Logger_Task();
 	  osDelay(LOGGER_TASK_PERIOD_MS);
   }
