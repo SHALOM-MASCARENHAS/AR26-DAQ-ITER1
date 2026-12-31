@@ -2,7 +2,7 @@
 
 Data acquisition firmware for Team Arion's AR26 Formula Student car. It reads the car's sensors, converts them to engineering units and writes them to an SD card as CSV. It runs FreeRTOS on an STM32F411CEU6.
 
-The logger has not yet recorded data with the car running. It is planned to run on the car this season.
+The logger has not yet recorded data with the car running. It is planned to run on the car this season. The boards are in a separate repository: [Formula Student data logger PCB](https://github.com/SHALOM-MASCARENHAS/formula-student-daq-pcb-v1).
 
 ## What it measures
 
@@ -99,10 +99,11 @@ The LCD driver is no longer used. The display was removed because its writes hel
 
 ## Known limitations
 
+- The pin map above does not fully match the version 2 board. That board needs engine RPM on PA2 instead of PB10, and the IMU at I2C address 0x69 instead of 0x68.
 - `Battery_V` currently logs the voltage at the ADC pin, not the battery voltage.
 - Roll and pitch use a fixed 10 ms time step, so they drift slightly when the loop runs slower. Yaw comes from the gyro alone and drifts over time.
 - The log has no real date or time, only milliseconds since the file was opened.
-- The CPU load, loop time and I2C recovery figures have not been published for a run on the car.
+- CPU load, loop time and I2C recovery have not been measured on the car yet.
 
 ## My role
 
