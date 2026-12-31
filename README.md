@@ -2,7 +2,7 @@
 
 Data acquisition firmware for Team Arion's AR26 Formula Student car. It reads the car's sensors, converts them to engineering units and writes them to an SD card as CSV. It runs FreeRTOS on an STM32F411CEU6.
 
-The logger has not yet recorded data with the car running. It is planned to run on the car this season. The boards are in a separate repository: [Formula Student data logger PCB](https://github.com/SHALOM-MASCARENHAS/formula-student-daq-pcb-v1).
+The logger has not yet recorded data with the car running. It will run on the car this season. The boards are in a separate repository: [Formula Student data logger PCB](https://github.com/SHALOM-MASCARENHAS/formula-student-daq-pcb-v1).
 
 ## What it measures
 
@@ -40,7 +40,7 @@ The 10 ms delay starts after each run finishes, so the logging rate is a little 
 ### Design choices
 
 - **Two identical temperature sensors on one bus.** Both MLX90614s share an address, so a TCA9548A switches between them. The bus lock is held from channel select to deselect, so a read can't land on the wrong sensor.
-- **No waiting on the ride height sensor.** The VL53L0X ranges continuously with a 33 ms timing budget. Each cycle checks one status register and fetches a result only when a new one is ready.
+- **No waiting on the ride height sensor.** The VL53L0X ranges continuously with a 33 ms timing budget. Each cycle checks one status register and reads a result only when a new one is ready.
 - **I2C faults can't hang the logger.** Every transfer and lock has a timeout. A stuck bus is recovered with nine clock pulses, a STOP condition and a peripheral reset. A sensor that doesn't answer is counted as a fault, and its value is logged as `nan`.
 - **The SD card can fail and come back.** The logger retries every 500 ms and starts a new file. Existing files are never overwritten.
 - **Stack overflow causes a clean reset.** This avoids writing corrupted memory to the card. The reset cause is logged after restart.
