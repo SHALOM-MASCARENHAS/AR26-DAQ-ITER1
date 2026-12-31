@@ -107,4 +107,4 @@ The LCD driver is no longer used. The display was removed because its writes hel
 
 ## My role
 
-I did the PCB layout and wiring, and designed the firmware flow: how the work is split into tasks, and which faults the logger should recover from. This is a Team Arion project at Nitte Meenakshi Institute of Technology.
+I designed the version 2 board (schematic and PCB), did the wiring, and designed the firmware flow: how the work is split into tasks, and which faults the logger should recover from. The version 1 board was designed by a teammate under my guidance. This is a Team Arion project at Nitte Meenakshi Institute of Technology.
