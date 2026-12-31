@@ -2,7 +2,7 @@
 
 Data acquisition firmware for Team Arion's AR26 Formula Student car. It reads the car's sensors, converts them to engineering units and writes them to an SD card as CSV. It runs FreeRTOS on an STM32F411CEU6.
 
-The logger has recorded data with the car running and was used at a competition.
+The logger has not yet recorded data with the car running. It is planned to run on the car this season.
 
 ## What it measures
 
